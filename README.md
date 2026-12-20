@@ -1,6 +1,6 @@
 # Pattern Coaster Generator
 
-Multi-colour 3D-printable coasters with nested patterns, published as a static web app on GitHub Pages.
+Multi-colour 3D-printable coasters with nested patterns, tessellations and waves, and a matching holder, published as a static web app on GitHub Pages.
 OpenSCAD runs as WebAssembly directly in the browser; no server, no installation.
 
 **Live:** https://michaelhq.github.io/pattern-coaster-generator/
@@ -14,9 +14,16 @@ Based on the FreeCAD macros *Pattern Coaster* by MichaelQ; the geometry is rebui
   polygon (pattern A) carries the nested layers, the smaller one (pattern B) is a separate solid part. The common edge
   length follows from the motif size; the between fill width is the same on every shared edge and is limited so that
   pattern B stays at least one band width wide
+- **Waves:** Seigaiha (fish scale), scallop (shell scale), scallop with dot centre, rhombus waves (tip angle 30° to 120°),
+  hexagon waves; interlocking nested bands where band and gap are both one band width wide; the fill is everything
+  between the bands
 - **Nested colour layers** (1 to 7) per motif; band width, inner fill width (between the layers) and between fill width
   (between the motifs) are true perpendicular widths; 0 lets the layers or motifs touch
 - **Fill** between the bands and the motifs, or open gaps down to the base
+- **Holder** (model *Holder*): bottom and cylindrical wall with 1 to 12 side openings; the inner diameter follows the
+  coaster diameter plus a clearance; rounded upper opening corners (limited to the largest valid radius), circular-arc
+  cutouts in the bottom aligned with the openings, optional rounded rim and opening edges (built from thin steps of
+  radius / 8); the information box shows how many coasters of the current settings fit
 - **Coaster:** diameter, base height, border width and height, pattern rotation, pattern and fill height
 - **Colours and printing:** base, fill, every layer and pattern B are separate parts; each part gets an extruder (1 to 8), several
   parts may share one. The colour of each extruder is used for the preview, EasyPrint and the PrusaSlicer template.

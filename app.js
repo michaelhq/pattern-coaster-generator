@@ -417,6 +417,8 @@ function field(p, value) {
       range.min = p.min; range.max = p.max; range.step = input.step; range.value = value;
       range.setAttribute("aria-label", label.textContent);
       range.addEventListener("input", () => { input.value = range.value; changed(); });
+      // Releasing the slider counts as a change of the number field (presets, dynamic limits)
+      range.addEventListener("change", () => input.dispatchEvent(new Event("change", { bubbles: true })));
       input.addEventListener("input", () => { range.value = input.value; });
       row.appendChild(range);
     }
