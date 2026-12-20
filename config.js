@@ -7,6 +7,22 @@ const MAX_LAYERS = 7;
 // Colour of each extruder (1..8); defaults as in the FreeCAD macros
 const EXTRUDER_COLOURS = ["#1F1F1F", "#2E47D1", "#B8598C", "#DBAB4A", "#ABC9D1", "#7A8C94", "#6BB37A", "#E6753D"];
 
+// Tessellations (model.scad: is_tess): pattern A carries the layers, pattern B is one solid part
+const TESS = { t488: [8, 4], t3636: [6, 3], t31212: [12, 3] };
+const isTess = (v) => v.pattern in TESS;
+const PATTERN_NAMES = { hexagon: "Hexagon", triangle: "Triangle", square: "Square", rhombus: "Rhombus", plus: "Plus",
+  t488: "Octagon-Square", t3636: "Hexagon-Triangle", t31212: "Dodecagon-Triangle" };
+const motifR = (v) => v.layer_count * v.band_width + Math.max(0, v.layer_count - 1) * v.inner_fill_width;
+const tanPi = (n) => Math.tan(Math.PI / n);
+// Largest gap that keeps the visible edge of pattern B at least Band Width long (as in the FreeCAD macro and model.scad)
+function maxGap(v) {
+  const [a, b] = TESS[v.pattern] || [0, 0];
+  if (!a) return Infinity;
+  const k = tanPi(a) / tanPi(b);
+  if (k >= 1 - 1e-7) return 1000;
+  return Math.max(0, (2 * (k * motifR(v) - v.band_width / (2 * tanPi(b)))) / (1 - k));
+}
+
 // Parts that exist with the current settings (same rules as model.scad)
 const hasFill = (v) => v.fill !== false && ((v.inner_fill_width > 0 && v.layer_count > 1) || v.between_fill_width > 0);
 const LAYERS = Array.from({ length: MAX_LAYERS }, (_, i) => i + 1);
@@ -14,6 +30,7 @@ const PARTS = [
   { id: "base", label: "Base and border", extruder: 1, when: () => true },
   { id: "fill", label: "Fill", extruder: 1, when: hasFill },
   ...LAYERS.map((i) => ({ id: `layer${i}`, label: `Layer ${i}`, extruder: Math.min(i + 1, 8), when: (v) => i <= v.layer_count })),
+  { id: "tile_b", label: "Pattern B", extruder: 2, when: isTess },
 ];
 
 const extruderOf = (id, v) => Math.min(Math.max(1, v[`extruder_${id}`] | 0), Math.max(1, Math.min(8, v.extruders | 0)));
@@ -59,11 +76,11 @@ const extruderOptions = Array.from({ length: 8 }, (_, i) => ({ name: String(i + 
 
 export default {
   title: "Pattern Coaster Generator",
-  subtitle: "Multi-colour coasters with nested geometric patterns. Every colour layer is its own part with its own extruder; the 3MF is ready for PrusaSlicer and EasyPrint.",
+  subtitle: "Multi-colour coasters with nested geometric patterns and tessellations. Every colour layer is its own part with its own extruder; the 3MF is ready for PrusaSlicer and EasyPrint.",
   fileName: "pattern-coaster",
   listParam: null,
   listGap: 10,
-  itemName: (v) => `${v.pattern} ${v.layer_count} layers`,
+  itemName: (v) => `${PATTERN_NAMES[v.pattern] || v.pattern} ${v.layer_count} layers`,
   partParam: "part",
   parts: PARTS.map((p) => ({ ...p, colorOf: (v) => colourOf(p.id, v) })),
   maxExtruders: 8,
@@ -92,6 +109,8 @@ export default {
   },
   dependencies: {
     fill_height: { enabled: (v) => v.fill },
+    // Tessellation: the gap is limited so that pattern B stays at least Band Width wide (rounded down to 0.001 mm)
+    between_fill_width: { max: (v) => (isTess(v) ? Math.floor(maxGap(v) * 1000) / 1000 : Infinity) },
     // Colours only for existing extruders; extruders only for existing parts
     ...Object.fromEntries(EXTRUDER_COLOURS.map((_, i) => [`colour_${i + 1}`, { enabled: (v) => i < v.extruders }])),
     ...Object.fromEntries(PARTS.map((p) => [`extruder_${p.id}`, {
@@ -123,7 +142,13 @@ export default {
     }
     const used = [...new Set(PARTS.filter((p) => p.when(v)).map((p) => extruderOf(p.id, v)))].sort((a, b) => a - b);
     rows.push(["Extruders used", used.join(", ")]);
+    if (echo?.tess) {
+      rows.push(["Tile edge length", `${fmt(echo.edge)} mm (pattern A and B)`]);
+      rows.push(["Pattern B edge", `${fmt(echo.edge_b)} mm visible`]);
+      rows.push(["Max. between fill", `${fmt(Math.floor(echo.max_gap * 1000) / 1000)} mm`]);
+    }
     const notes = [];
+    if (isTess(v) && maxGap(v) <= 1e-7) notes.push(`<p class="error small">Pattern A is too small to keep pattern B at least Band Width wide: increase the layer count or the inner fill width.</p>`);
     if (echo?.too_large) notes.push(`<p class="error small">The motif is too large for the coaster: reduce the layer count, the band width or the inner fill width.</p>`);
     notes.push(`<p class="hint small">All parts lie side by side at the same height, so every colour needs its own extruder (no colour change on one extruder).</p>`);
     notes.push(`<p class="hint small">EasyPrint shows the colours chosen here; PrusaSlicer shows the colours of your loaded filaments, or the colours chosen here with a PrusaSlicer template.</p>`);

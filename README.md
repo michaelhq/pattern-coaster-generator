@@ -10,11 +10,15 @@ Based on the FreeCAD macros *Pattern Coaster* by MichaelQ; the geometry is rebui
 ## Features
 - **Geometric patterns:** hexagon, equilateral triangle, square, 60° rhombus, plus (Greek cross), repeated in a regular grid
   and clipped to the coaster
+- **Tessellations:** octagon + square (4.8.8), hexagon + triangle (3.6.3.6), dodecagon + triangle (3.12.12); the larger
+  polygon (pattern A) carries the nested layers, the smaller one (pattern B) is a separate solid part. The common edge
+  length follows from the motif size; the between fill width is the same on every shared edge and is limited so that
+  pattern B stays at least one band width wide
 - **Nested colour layers** (1 to 7) per motif; band width, inner fill width (between the layers) and between fill width
   (between the motifs) are true perpendicular widths; 0 lets the layers or motifs touch
 - **Fill** between the bands and the motifs, or open gaps down to the base
 - **Coaster:** diameter, base height, border width and height, pattern rotation, pattern and fill height
-- **Colours and printing:** base, fill and every layer are separate parts; each part gets an extruder (1 to 8), several
+- **Colours and printing:** base, fill, every layer and pattern B are separate parts; each part gets an extruder (1 to 8), several
   parts may share one. The colour of each extruder is used for the preview, EasyPrint and the PrusaSlicer template.
 - **3MF** for PrusaSlicer and EasyPrint, STL (geometry only)
 - **Open in EasyPrint** and **Open in PrusaSlicer**: upload the 3MF to Prusa's import service and open it

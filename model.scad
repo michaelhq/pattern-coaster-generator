@@ -1,9 +1,12 @@
 // Pattern coaster - model of the Pattern Coaster Generator (https://github.com/michaelhq/pattern-coaster-generator)
-// License: MIT (see LICENSE). Geometry ported from the FreeCAD macro "Pattern Coaster Geometric" by MichaelQ.
+// License: MIT (see LICENSE). Geometry ported from the FreeCAD macros "Pattern Coaster Geometric" and
+// "Pattern Coaster Tessellation" by MichaelQ.
 //
 // A round coaster: a continuous base, an outer border, nested pattern bands (one part per layer) and the fill between
 // the bands and between the motifs. Band Width, Inner Fill Width and Between Fill Width are true perpendicular widths.
-// Parts (part): base (base and border), fill, layer1 ... layer7 ("all" = everything).
+// Geometric patterns repeat one nested motif. Tessellations tile two regular polygons with a common edge length:
+// the larger one (pattern A) carries the nested layers, the smaller one (pattern B) is one solid part.
+// Parts (part): base (base and border), fill, layer1 ... layer7, tile_b ("all" = everything).
 // Coordinates: coaster centred at the origin, base from z = 0 to z = base_height.
 
 /* [Coaster] */
@@ -17,15 +20,16 @@ border_width = 2; // [0.4:0.2:20]
 border_height = 3; // [0.2:0.2:20]
 
 /* [Pattern] */
-// Motif shape, repeated in a regular grid
-pattern = "hexagon"; // [hexagon:Hexagon, triangle:Equilateral triangle, square:Square, rhombus:Rhombus 60°, plus:Plus – Greek cross]
+// Geometric: one motif shape repeated in a regular grid. Tessellation: two regular polygons tiling the plane
+pattern = "hexagon"; // [hexagon:Hexagon, triangle:Equilateral triangle, square:Square, rhombus:Rhombus 60°, plus:Plus – Greek cross, t488:Tessellation Octagon + Square 4.8.8, t3636:Tessellation Hexagon + Triangle 3.6.3.6, t31212:Tessellation Dodecagon + Triangle 3.12.12]
 // Number of nested colour layers per motif
 layer_count = 5; // [1:1:7]
 // Physical width of every colour band in mm
 band_width = 1.6; // [0.2:0.1:10]
 // Distance (and fill width) between nested layers in mm; 0 = the layers touch
 inner_fill_width = 1.6; // [0:0.1:20]
-// Distance (and fill width) between neighbouring motifs in mm; 0 = the motifs touch
+// Distance (and fill width) between neighbouring motifs in mm; 0 = the motifs touch. Tessellation: the same gap on every
+// shared edge, limited so that pattern B stays at least Band Width wide
 between_fill_width = 1.6; // [0:0.1:20]
 // Rotation of the whole pattern around the centre in degrees
 pattern_rotation = 0; // [-180:1:180]
@@ -47,11 +51,25 @@ R = diameter / 2;
 clip_r = R - border_width;
 bw = band_width;
 ifw = inner_fill_width;
-s = between_fill_width;
 rot = pattern_rotation;
 
 // Inradius (apothem) of the largest nested shape
 motif_r = layer_count * bw + max(0, layer_count - 1) * ifw;
+// ---------- Tessellation: polygon sides, maximum gap, common edge length ----------
+is_tess = pattern == "t488" || pattern == "t3636" || pattern == "t31212";
+nA = pattern == "t488" ? 8 : pattern == "t3636" ? 6 : 12;
+nB = pattern == "t488" ? 4 : 3;
+function inr(edge, n) = edge / (2 * tan(180 / n));
+function edge_of(r, n) = 2 * r * tan(180 / n);
+// Largest gap that keeps the visible edge of pattern B at least Band Width long (as in the FreeCAD macro)
+tk = tan(180 / nA) / tan(180 / nB);
+max_gap = tk >= 1 - eps ? 1000 : max(0, 2 * (tk * motif_r - inr(bw, nB)) / (1 - tk));
+s = is_tess ? min(between_fill_width, max_gap) : between_fill_width;
+cellA = motif_r + s / 2;                       // inradius of the edge-to-edge pattern A cell
+tile_edge = edge_of(cellA, nA);
+cellB = inr(tile_edge, nB);
+visB = cellB - s / 2;                          // visible inradius of pattern B
+
 // Outer / inner inradius of layer i (1 = innermost)
 function layer_outer(i) = i * bw + (i - 1) * ifw;
 function layer_inner(i) = max(0, layer_outer(i) - bw);
@@ -77,6 +95,7 @@ function shape_pts(r, lr = 0) =
 
 // Centre-to-vertex bound (for skipping motifs outside the coaster)
 function bound(r) =
+  is_tess ? r / cos(180 / nA) :
   pattern == "hexagon" ? r / cos(30) :
   pattern == "square" ? r / cos(45) :
   pattern == "plus" ? let(d = plus_dims(r)) norm(d) :
@@ -114,15 +133,53 @@ function centres() =
   let(c = 2 * plus_ha0, u = [2 * c + s, c + s], v = [-(c + s), 2 * c + s], n = span(c, 6))
   keep([for (i = [-n : n], j = [-n : n]) [u[0] * i + v[0] * j, u[1] * i + v[1] * j, 0]]);
 
-C = motif_r > eps ? centres() : [];
+C = is_tess || motif_r <= eps ? [] : centres();
+
+// Regular polygon from its inradius and the outward normal of the side between vertex 0 and 1
+function npoly(n, r, normal) = [for (k = [0 : n - 1]) let(a = normal - 180 / n + 360 * k / n, cr = r / cos(180 / n)) [cr * cos(a), cr * sin(a)]];
+module tile(n, r, normal) { if (r > eps) polygon(npoly(n, r, normal)); }
+module tile_band(n, outer, inner, normal) { difference() { tile(n, outer, normal); if (inner > eps) tile(n, inner, normal); } }
+
+// Tiles [x, y, side normal] of pattern A (TA) and pattern B (TB), rotated, only those that can reach the coaster
+function dirv(a) = [cos(a), sin(a)];
+function keep_t(list, n, r) = [for (t = list) let(p = rotp([t[0], t[1]], rot)) if (norm(p) - r / cos(180 / n) <= clip_r + eps) [p[0], p[1], t[2] + rot]];
+tn = !is_tess ? 0 : ceil((clip_r + 4 * tile_edge) / max(2 * inr(tile_edge, nA), eps)) + 4;
+function tiles_a() =
+  pattern == "t488" ? let(d = 2 * inr(tile_edge, 8)) [for (i = [-tn : tn], j = [-tn : tn]) [i * d, j * d, 0]] :
+  pattern == "t3636" ? let(a = tile_edge) [for (i = [-tn : tn], j = [-tn : tn]) [2 * a * i + a * j, sqrt(3) * a * j, 30]] :
+  let(d = 2 * inr(tile_edge, 12)) [for (i = [-tn : tn], j = [-tn : tn]) [d * i + d / 2 * j, sqrt(3) * d / 2 * j, 0]];
+function tiles_b() =
+  pattern == "t488" ? let(d = 2 * inr(tile_edge, 8)) [for (i = [-tn : tn], j = [-tn : tn]) [(i + 0.5) * d, (j + 0.5) * d, 45]] :
+  pattern == "t3636" ?
+    // every triangle lies in direction 30° (pointing down) or 90° (pointing up) of exactly one hexagon
+    let(a = tile_edge, dc = inr(a, 6) + inr(a, 3))
+    [for (h = tiles_a(), k = [0, 1]) let(nrm = 30 + 60 * k, c = [h[0], h[1]] + dc * dirv(nrm)) [c[0], c[1], nrm + 180]] :
+  // 3.12.12: the two triangular faces of each lattice parallelogram
+  let(d = 2 * inr(tile_edge, 12), u = [d, 0], v = [d / 2, sqrt(3) * d / 2])
+  [for (i = [-tn : tn], j = [-tn : tn], f = [0, 1]) let(p = u * i + v * j, c = p + (f + 1) * (u + v) / 3,
+     target = f == 0 ? p : p + u + v, nrm = atan2(target[1] - c[1], target[0] - c[0])) [c[0], c[1], nrm]];
+TA = is_tess ? keep_t(tiles_a(), nA, cellA) : [];
+TB = is_tess ? keep_t(tiles_b(), nB, cellB) : [];
 
 // Union of one ring per motif (outer / inner inradius), clipped to the coaster interior
 module motif_rings(outer, inner) {
   b = bound(outer);
   intersection() {
     circle(r = clip_r, $fn = 360);
-    union() for (c = C) if (norm([c[0], c[1]]) - b < clip_r) translate([c[0], c[1]]) band(outer, inner, c[2]);
+    if (is_tess) {
+      union() for (t = TA) if (norm([t[0], t[1]]) - b < clip_r) translate([t[0], t[1]]) tile_band(nA, outer, inner, t[2]);
+    } else {
+      union() for (c = C) if (norm([c[0], c[1]]) - b < clip_r) translate([c[0], c[1]]) band(outer, inner, c[2]);
+    }
   }
+}
+
+// Visible footprint of all motifs (the between fill is the rest)
+module footprints() {
+  if (is_tess) {
+    for (t = TA) translate([t[0], t[1]]) tile(nA, motif_r, t[2]);
+    for (t = TB) translate([t[0], t[1]]) tile(nB, visB, t[2]);
+  } else for (c = C) if (norm([c[0], c[1]]) - bound(motif_r) < clip_r) translate([c[0], c[1]]) shape(motif_r, c[2]);
 }
 
 // ---------- Parts ----------
@@ -146,21 +203,33 @@ module fill_part() {
     // between the motifs
     if (has_between_fill) difference() {
       circle(r = clip_r, $fn = 360);
-      for (c = C) if (norm([c[0], c[1]]) - bound(motif_r) < clip_r) translate([c[0], c[1]]) shape(motif_r, c[2]);
+      footprints();
     }
   }
 }
 
+module tile_b_part() {
+  if (is_tess && visB > eps)
+    translate([0, 0, base_height]) linear_extrude(pattern_height) intersection() {
+      circle(r = clip_r, $fn = 360);
+      union() for (t = TB) translate([t[0], t[1]]) tile(nB, visB, t[2]);
+    }
+}
+
 // ---------- Information for the generator page ----------
-too_large = bound(motif_r) >= clip_r * 1.25;
+too_large = !is_tess && bound(motif_r) >= clip_r * 1.25;
 echo(str("INFO={\"motif\":", 2 * motif_r, ",\"bound\":", 2 * bound(motif_r), ",\"motifs\":",
-  len([for (c = C) if (norm([c[0], c[1]]) - bound(motif_r) < clip_r) 1]),
-  ",\"too_large\":", too_large ? "true" : "false", "}"));
+  is_tess ? len([for (t = TA) if (norm([t[0], t[1]]) - bound(motif_r) < clip_r) 1]) : len([for (c = C) if (norm([c[0], c[1]]) - bound(motif_r) < clip_r) 1]),
+  ",\"too_large\":", too_large ? "true" : "false", ",\"tess\":", is_tess ? "true" : "false",
+  ",\"edge\":", is_tess ? tile_edge : 0, ",\"max_gap\":", is_tess ? max_gap : 0, ",\"edge_b\":", is_tess ? edge_of(visB, nB) : 0,
+  ",\"gap\":", s, "}"));
 
 if (part == "base") base_part();
 else if (part == "fill") fill_part();
+else if (part == "tile_b") tile_b_part();
 else if (part == "all") {
   color("#1F1F1F") { base_part(); fill_part(); }
+  color("#2E47D1") tile_b_part();
   for (i = [1 : layer_count]) color(["#2E47D1", "#B8598C", "#DBAB4A", "#ABC9D1", "#7A8C94", "#6BB37A", "#E6753D"][i - 1]) layer_part(i);
 }
 else for (i = [1 : 7]) if (part == str("layer", i)) layer_part(i);
