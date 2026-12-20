@@ -5,6 +5,8 @@ OpenSCAD runs as WebAssembly directly in the browser; no server, no installation
 
 **Live:** https://michaelhq.github.io/pattern-coaster-generator/
 
+**Printables:** https://www.printables.com/app/XRVLqNd
+
 Based on the FreeCAD macros *Pattern Coaster* by MichaelQ; the geometry is rebuilt in OpenSCAD.
 
 ## Features
