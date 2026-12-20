@@ -1,0 +1,41 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Everything the site needs is in the repository (vendor/, fonts/); nothing is downloaded here
+      - name: Verify vendor files
+        run: sha256sum --check --quiet vendor/SHA256SUMS
+      - name: Assemble site
+        run: |
+          mkdir _site
+          cp -r index.html app.js config.js prusa.js worker.js style.css *.scad LICENSE vendor fonts _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

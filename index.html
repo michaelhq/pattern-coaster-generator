@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pattern Coaster Generator</title>
+  <meta name="description" content="Multi-colour 3D-printable coasters with nested geometric patterns in the browser; every colour layer as its own part, 3MF for PrusaSlicer and EasyPrint.">
+  <script>
+    // Apply the saved theme before the page renders to avoid a flash
+    try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/",
+        "fflate": "./vendor/fflate/browser.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <aside id="panel">
+    <header>
+      <h1 id="title">Pattern Coaster Generator</h1>
+      <label class="theme" title="Color theme of this page. System follows your operating system setting.">
+        Theme
+        <select id="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </header>
+    <p class="hint" id="subtitle"></p>
+    <form id="params"><p class="hint">Loading engine …</p></form>
+    <div class="actions">
+      <button id="render" type="button" disabled title="Render the model with the current parameters.">Generate</button>
+      <button id="dl3mf" type="button" disabled title="Base, fill and every colour layer as parts with their extruders. Open in PrusaSlicer with File → Open Project.">Download 3MF</button>
+      <button id="dlstl" type="button" disabled title="Geometry only, all parts in one file, without colours.">Download STL</button>
+      <button id="reset" type="button" title="Restore all default values.">Reset</button>
+    </div>
+    <div class="actions settings">
+      <button id="savejson" type="button" title="Save all current settings as a JSON file.">Save settings</button>
+      <button id="loadjson" type="button" title="Load settings from a JSON file saved with Save settings.">Load settings</button>
+      <input id="loadfile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <div class="actions prusa">
+      <button id="easyprint" type="button" disabled title="Uploads the 3MF to Prusa and opens it in EasyPrint (browser).">Open in EasyPrint</button>
+      <button id="prusaslicer" type="button" disabled title="Uploads the 3MF to Prusa and opens it in the installed PrusaSlicer.">Open in PrusaSlicer</button>
+    </div>
+    <p class="hint small prusa">The two Open buttons upload the model to Prusa. Downloads stay on your computer.</p>
+    <label class="auto" title="Render again automatically shortly after a parameter changes."><input id="auto" type="checkbox" checked> Regenerate automatically</label>
+    <div id="status" role="status"></div>
+    <section id="info" hidden></section>
+    <details id="logbox"><summary>OpenSCAD log</summary><pre id="log"></pre></details>
+    <footer>Runs entirely in your browser using <a href="https://github.com/openscad/openscad-playground">OpenSCAD (WebAssembly)</a>, GPL-2.0-or-later (<a href="https://github.com/michaelhq/pattern-coaster-generator/blob/main/vendor/README.md">versions and source code</a>).
+      Generator and model (<a href="model.scad">model.scad</a>): <a href="https://github.com/michaelhq/pattern-coaster-generator">source code</a> under the <a href="LICENSE">MIT License</a>.
+      Based on the FreeCAD macros Pattern Coaster by MichaelQ.</footer>
+  </aside>
+  <div id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabindex="0"
+       title="Drag to resize the panel (double-click: default width)"></div>
+  <main id="viewer">
+    <div id="viewbar" role="toolbar" aria-label="View">
+      <button type="button" data-mode="solid" title="Shaded model with shadows">Solid</button>
+      <button type="button" data-mode="xray" title="Transparent model; shows the cavities and hidden edges">X-ray</button>
+      <button type="button" data-mode="wireframe" title="Triangle mesh as lines">Wireframe</button>
+      <button type="button" id="fit" title="Fit the model into the view">Fit</button>
+    </div>
+  </main>
+  <dialog id="prusa-dialog" aria-labelledby="prusa-title">
+    <h2 id="prusa-title">Send to Prusa</h2>
+    <p id="prusa-info" role="status" aria-live="polite"></p>
+    <progress id="prusa-progress" max="100" value="0" aria-label="Upload progress"></progress>
+    <div class="actions">
+      <button id="prusa-go" type="button" class="primary" hidden>Send anyway</button>
+      <a id="prusa-continue" class="button primary" rel="noopener noreferrer" hidden></a>
+      <button id="prusa-close" type="button">Cancel</button>
+    </div>
+  </dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

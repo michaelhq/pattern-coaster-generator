@@ -1,0 +1,11 @@
+[
+  {
+    "family": "Liberation Sans",
+    "source": "playground",
+    "styles": {
+      "regular": "LiberationSans-Regular.ttf",
+      "bold": "LiberationSans-Bold.ttf"
+    },
+    "note": "metric-compatible with Arial"
+  }
+]
