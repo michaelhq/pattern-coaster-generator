@@ -293,9 +293,26 @@ function buildForm(list, overrides) {
     return groups.get(name);
   };
   for (const p of [...list, ...internalParams.map((q) => ({ ...q, internal: true }))]) {
-    groupFor(p.group).appendChild(field(p, p.name in overrides ? overrides[p.name] : p.initial));
+    const fs = groupFor(p.group), el = field(p, p.name in overrides ? overrides[p.name] : p.initial);
+    if (!p.mini) { fs.appendChild(el); continue; }
+    // Compact fields (p.mini = grid name): small label above the control, several per line, one title per grid
+    let grid = fs.querySelector(`.mini-grid[data-mini="${p.mini}"]`);
+    if (!grid) {
+      const box = document.createElement("div");
+      box.className = "mini-box";
+      const title = document.createElement("div");
+      title.className = "mini-title";
+      title.textContent = config.miniTitles?.[p.mini]?.title ?? "";
+      if (config.miniTitles?.[p.mini]?.help) title.title = config.miniTitles[p.mini].help;
+      grid = document.createElement("div");
+      grid.className = "mini-grid";
+      grid.dataset.mini = p.mini;
+      box.append(title, grid);
+      fs.appendChild(box);
+    }
+    grid.appendChild(el);
   }
-  if (config.templateSupport && internalParams.length) groupFor(internalParams[0].group).appendChild(templateBlock());
+  if (config.templateSupport && internalParams.length) groupFor(config.templateGroup ?? internalParams[0].group).appendChild(templateBlock());
   form.elements[config.fontParam]?.addEventListener("change", updateStyleOptions);
   form.elements[config.styleParam]?.addEventListener("change", (e) => { wantedStyle = e.target.getValue(); });
   wantedStyle = null;
@@ -332,7 +349,7 @@ form.addEventListener("change", (e) => {
 
 function field(p, value) {
   const wrap = document.createElement("div");
-  wrap.className = "field";
+  wrap.className = p.mini ? "field mini" : "field";
   const id = `f_${p.name}`;
   const head = document.createElement("div");
   head.className = "head";
@@ -344,7 +361,7 @@ function field(p, value) {
   const optHelp = config.optionHelp?.[p.name];
   const tipText = [p.caption, rangeText(p),
     ...(optHelp && p.options ? p.options.filter((o) => optHelp[o.value]).map((o) => `${o.name}: ${optHelp[o.value]}`) : [])].filter(Boolean);
-  if (tipText.length) {
+  if (tipText.length && !p.mini) {
     const icon = document.createElement("span");
     icon.className = "tip";
     icon.tabIndex = 0;
@@ -431,7 +448,8 @@ function field(p, value) {
   }
   input.id = id;
   input.name = p.name;
-  if (p.caption || rangeText(p)) input.setAttribute("aria-describedby", `${id}_help`);
+  if ((p.caption || rangeText(p)) && !p.mini) input.setAttribute("aria-describedby", `${id}_help`);
+  if (p.mini && p.caption) input.title = p.caption;
   input.dataset.internal = p.internal ? "1" : "";
   const live = ["text", "number", "textarea"].includes(input.type) || input.tagName === "TEXTAREA";
   input.addEventListener(live ? "input" : "change", p.internal ? internalChanged : changed);
@@ -628,8 +646,9 @@ function updateDependencies() {
       if (field) field.hidden = !on;
     }
   }
-  // Hide groups without a visible field
-  for (const fs of form.querySelectorAll("fieldset")) fs.hidden = ![...fs.querySelectorAll(":scope > .field")].some((f) => !f.hidden);
+  // Hide compact grids and groups without a visible field
+  for (const box of form.querySelectorAll(".mini-box")) box.hidden = ![...box.querySelectorAll(".field")].some((f) => !f.hidden);
+  for (const fs of form.querySelectorAll("fieldset")) fs.hidden = ![...fs.querySelectorAll(":scope > .field, :scope > .mini-box > .mini-grid > .field")].some((f) => !f.hidden);
   return adjusted;
 }
 
@@ -707,7 +726,7 @@ function updateTemplateInfo() {
 function templateBlock() {
   const wrap = document.createElement("div");
   wrap.className = "field template";
-  wrap.innerHTML = `<div class="head"><label>PrusaSlicer template</label>
+  wrap.innerHTML = `<div class="head"><label>${config.templateLabel ?? "PrusaSlicer template"}</label>
 <span class="tip" tabindex="0" role="button" aria-label="Help for PrusaSlicer template">?</span>
 <span class="tip-text" role="tooltip"><span>Without a template, PrusaSlicer shows the colours of your loaded filaments; your profiles stay unchanged.</span>
 <span>Optional: save an empty project in PrusaSlicer with your printer and filaments (File → Save Project As) and load it here. The 3MF then contains its settings with the tool colours chosen above.</span>

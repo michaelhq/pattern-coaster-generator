@@ -1,7 +1,7 @@
 // Generator settings (independent of the OpenSCAD model)
 const fmt = (x) => (Math.round(x * 100) / 100).toString();
 const COLORLESS = "#808080";
-const GROUP = "Colours and printing";
+const GROUP = "Colours and parts";
 const MAX_LAYERS = 7;
 
 // Colour of each extruder (1..8); defaults as in the FreeCAD macros
@@ -113,10 +113,10 @@ export default {
   internalParams: [
     { name: "extruders", group: GROUP, type: "number", initial: 6, min: 1, max: 8, step: 1,
       caption: "Number of extruders or tools of your printer. Several parts may share an extruder." },
-    ...EXTRUDER_COLOURS.map((c, i) => ({ name: `colour_${i + 1}`, group: GROUP, type: "string", initial: c,
-      caption: `Colour of the filament in extruder ${i + 1} (preview, EasyPrint and the PrusaSlicer template).` })),
+    ...EXTRUDER_COLOURS.map((c, i) => ({ name: `colour_${i + 1}`, group: GROUP, type: "string", initial: c, mini: "colours",
+      caption: `Extruder ${i + 1}` })),
     ...PARTS.map((p) => ({ name: `extruder_${p.id}`, group: GROUP, type: "number", initial: p.extruder, options: extruderOptions,
-      caption: `Extruder (tool) that prints the ${p.label.toLowerCase()}. Can also be changed later in the slicer.` })),
+      mini: "extruders", caption: `Extruder for ${p.label.toLowerCase()}` })),
   ],
   labels: {
     model: "Model", diameter: "Coaster diameter (mm)",
@@ -128,8 +128,13 @@ export default {
     between_fill_width: "Between fill width (mm)", pattern_rotation: "Pattern rotation (°)", pattern_height: "Pattern height (mm)",
     fill: "Fill", fill_height: "Fill height (mm)",
     extruders: "Number of extruders",
-    ...Object.fromEntries(EXTRUDER_COLOURS.map((_, i) => [`colour_${i + 1}`, `Extruder ${i + 1} colour`])),
-    ...Object.fromEntries(PARTS.map((p) => [`extruder_${p.id}`, `${p.label} extruder`])),
+    ...Object.fromEntries(EXTRUDER_COLOURS.map((_, i) => [`colour_${i + 1}`, String(i + 1)])),
+    ...Object.fromEntries(PARTS.map((p) => [`extruder_${p.id}`, { base: "Base", fill: "Fill", tile_b: "Pattern B", holder: "Holder" }[p.id] ?? p.label])),
+  },
+  // Titles of the compact grids
+  miniTitles: {
+    colours: { title: "Extruder colours", help: "Colour of the filament in each extruder: preview, EasyPrint and the PrusaSlicer template." },
+    extruders: { title: "Extruder per part", help: "Extruder (tool) that prints each part. Several parts may share one; it can still be changed in the slicer." },
   },
   // A new layer count sets a matching number of extruders (base + one per layer); can be changed afterwards
   presets: {
@@ -161,8 +166,10 @@ export default {
       mapTo: (current, v) => Math.max(1, Math.min(current, v.extruders | 0)),
     }])),
   },
-  // PrusaSlicer template (own project) for the tool colours
+  // PrusaSlicer template (own project) for the tool colours, in its own group
   templateSupport: true,
+  templateGroup: "PrusaSlicer template",
+  templateLabel: "Printer and filaments",
 
   // 3MF: extruder per part and the colours for EasyPrint / the PrusaSlicer template
   export3mf: ({ target, vals: v, template: tpl }) => {

@@ -27,7 +27,7 @@ Based on the FreeCAD macros *Pattern Coaster* by MichaelQ; the geometry is rebui
   cutouts in the bottom aligned with the openings, optional rounded rim and opening edges (built from thin steps of
   radius / 8); the information box shows how many coasters of the current settings fit
 - **Coaster:** diameter, base height, border width and height, pattern rotation, pattern and fill height
-- **Colours and printing:** base, fill, every layer and pattern B are separate parts; each part gets an extruder (1 to 8), several
+- **Colours and parts:** base, fill, every layer and pattern B are separate parts; each part gets an extruder (1 to 8), several
   parts may share one. The colour of each extruder is used for the preview, EasyPrint and the PrusaSlicer template.
 - **3MF** for PrusaSlicer and EasyPrint, STL (geometry only)
 - **Open in EasyPrint** and **Open in PrusaSlicer**: upload the 3MF to Prusa's import service and open it
